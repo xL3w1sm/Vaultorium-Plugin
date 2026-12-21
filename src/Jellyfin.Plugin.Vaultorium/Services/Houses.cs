@@ -2,9 +2,9 @@ using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
-using Jellyfin.Plugin.SnugTV.Configuration;
+using Jellyfin.Plugin.Vaultorium.Configuration;
 
-namespace Jellyfin.Plugin.SnugTV.Services;
+namespace Jellyfin.Plugin.Vaultorium.Services;
 
 public record Profile(string UserId, string UserName, string? ImageTag, bool Owner, bool Admin, bool Kid, int? Age, string? Birthday, List<string> Genres);
 
@@ -50,14 +50,14 @@ public partial class Houses
     {
         if (string.IsNullOrEmpty(token))
         {
-            throw new SnugError(401, "Not signed in to a house");
+            throw new VaultoriumError(401, "Not signed in to a house");
         }
 
         var t = Crypto.Sha(token);
         return _store.Read(db =>
         {
             var s = db.Sessions.FirstOrDefault(x => x.Token == t);
-            return (s is null ? null : db.Houses.FirstOrDefault(h => h.Login == s.Login)) ?? throw new SnugError(401, "Signed out of this house");
+            return (s is null ? null : db.Houses.FirstOrDefault(h => h.Login == s.Login)) ?? throw new VaultoriumError(401, "Signed out of this house");
         });
     }
 
@@ -142,12 +142,12 @@ public partial class Houses
         var s = (v ?? string.Empty).Trim();
         if (!DateTime.TryParseExact(s, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d))
         {
-            throw new SnugError(400, "Pick their birthday");
+            throw new VaultoriumError(400, "Pick their birthday");
         }
 
         if (d > DateTime.UtcNow || AgeOf(s) > 17)
         {
-            throw new SnugError(400, "Kids profiles are for under-18s");
+            throw new VaultoriumError(400, "Kids profiles are for under-18s");
         }
 
         return s;
@@ -182,7 +182,7 @@ public partial class Houses
         {
             _throttle.Failed("ip:" + ip);
             _throttle.Failed("house:" + login);
-            throw new SnugError(401, "Wrong email or password");
+            throw new VaultoriumError(401, "Wrong email or password");
         }
 
         _throttle.Clear("ip:" + ip);
@@ -207,7 +207,7 @@ public partial class Houses
     public object Verify(JsonNode? body, string ip)
     {
         var cid = Crypto.Sha(Str(body, "challenge") ?? string.Empty);
-        var c = _store.Read(db => db.Challenges.FirstOrDefault(x => x.Id == cid)) ?? throw new SnugError(410, "That code ran out. Sign in again for a new one.");
+        var c = _store.Read(db => db.Challenges.FirstOrDefault(x => x.Id == cid)) ?? throw new VaultoriumError(410, "That code ran out. Sign in again for a new one.");
         _throttle.Check(ip, c.Login);
         var code = new string((Str(body, "code") ?? string.Empty).Where(char.IsDigit).ToArray());
         if (!Crypto.Same(Crypto.Sha(code), c.Code))
@@ -229,16 +229,16 @@ public partial class Houses
 
                 return x.Tries;
             });
-            throw new SnugError(401, tries >= 5 ? "Too many wrong codes. Sign in again for a new one." : "Wrong code. Check the email and try again.");
+            throw new VaultoriumError(401, tries >= 5 ? "Too many wrong codes. Sign in again for a new one." : "Wrong code. Check the email and try again.");
         }
 
         return _store.Write<object>(db =>
         {
             db.Challenges.RemoveAll(x => x.Id == cid);
-            var h = db.Houses.FirstOrDefault(x => x.Login == c.Login) ?? throw new SnugError(401, "That house is gone");
+            var h = db.Houses.FirstOrDefault(x => x.Login == c.Login) ?? throw new VaultoriumError(401, "That house is gone");
             var token = NewSession(db, h, c.Device);
             return (token, h);
-        }) is (string t, House hh) ? SignedIn(t, hh) : throw new SnugError(500, "Server error");
+        }) is (string t, House hh) ? SignedIn(t, hh) : throw new VaultoriumError(500, "Server error");
     }
 
     public async Task<object> Enter(string? token, JsonNode? body)
@@ -247,12 +247,12 @@ public partial class Houses
         var userId = Str(body, "userId") ?? string.Empty;
         if (!h.Members.Contains(userId))
         {
-            throw new SnugError(403, "That profile isn't in this house");
+            throw new VaultoriumError(403, "That profile isn't in this house");
         }
 
         await RefreshKid(userId).ConfigureAwait(false);
         var d = body?["device"];
-        var (accessToken, u) = await _jf.Enter(userId, Clean(Str(d, "client") ?? "SnugTV"), Clean(Str(d, "name") ?? "Phone"), Clean(Str(d, "id") ?? Crypto.Hex(8)), Clean(Str(d, "version") ?? "1.0")).ConfigureAwait(false);
+        var (accessToken, u) = await _jf.Enter(userId, Clean(Str(d, "client") ?? "Vaultorium"), Clean(Str(d, "name") ?? "Phone"), Clean(Str(d, "id") ?? Crypto.Hex(8)), Clean(Str(d, "version") ?? "1.0")).ConfigureAwait(false);
         var dto = _jf.Dto(u);
         return new { AccessToken = accessToken, User = new { Id = Jf.N(u.Id), Name = ShownName(Jf.N(u.Id), u.Username), PrimaryImageTag = dto.PrimaryImageTag } };
     }
@@ -305,13 +305,13 @@ public partial class Houses
     {
         if (!Enabled)
         {
-            throw new SnugError(404, "This server has no houses");
+            throw new VaultoriumError(404, "This server has no houses");
         }
 
         SweepPairs();
         if (_pairs.Values.Count(p => p.Ip == ip) >= 10)
         {
-            throw new SnugError(429, "Too many codes. Wait a few minutes.");
+            throw new VaultoriumError(429, "Too many codes. Wait a few minutes.");
         }
 
         string code;
@@ -332,7 +332,7 @@ public partial class Houses
         var key = Crypto.Sha(secret ?? string.Empty);
         if (!_pairs.TryGetValue(key, out var p))
         {
-            throw new SnugError(410, "That code ran out. Here is a new one.");
+            throw new VaultoriumError(410, "That code ran out. Here is a new one.");
         }
 
         if (p.Result is null)
@@ -347,14 +347,14 @@ public partial class Houses
     public object PairInfo(string? token, string? code)
     {
         var h = HouseFor(token);
-        var p = PairByCode(code) ?? throw new SnugError(410, "That code has run out or was already used. Show a new one on the other device.");
+        var p = PairByCode(code) ?? throw new VaultoriumError(410, "That code has run out or was already used. Show a new one on the other device.");
         return new { device = p.Device, house = h.Name };
     }
 
     public object PairApprove(string? token, JsonNode? body)
     {
         var h = HouseFor(token);
-        var p = PairByCode(Str(body, "code")) ?? throw new SnugError(410, "That code has run out or was already used. Show a new one on the other device.");
+        var p = PairByCode(Str(body, "code")) ?? throw new VaultoriumError(410, "That code has run out or was already used. Show a new one on the other device.");
         var t = _store.Write(db => NewSession(db, db.Houses.First(x => x.Login == h.Login), p.Device));
         p.Result = SignedIn(t, h);
         return new { ok = true, device = p.Device, house = h.Name };
@@ -373,7 +373,7 @@ public partial class Houses
         var name = Regex.Replace((n ?? string.Empty).Trim(), @"\s+", " ");
         if (!NameRe().IsMatch(name))
         {
-            throw new SnugError(400, "Names can be 1 to 30 letters, numbers, spaces, dots or dashes");
+            throw new VaultoriumError(400, "Names can be 1 to 30 letters, numbers, spaces, dots or dashes");
         }
 
         return name;
@@ -384,7 +384,7 @@ public partial class Houses
         var email = (e ?? string.Empty).Trim().ToLowerInvariant();
         if (!EmailRe().IsMatch(email))
         {
-            throw new SnugError(400, "That email address doesn't look right");
+            throw new VaultoriumError(400, "That email address doesn't look right");
         }
 
         return email;
@@ -394,12 +394,12 @@ public partial class Houses
     {
         if (pw is null || pw.Length < 6)
         {
-            throw new SnugError(400, "Use at least 6 characters for the password");
+            throw new VaultoriumError(400, "Use at least 6 characters for the password");
         }
 
         if (pw.Length > 200)
         {
-            throw new SnugError(400, "That password is too long");
+            throw new VaultoriumError(400, "That password is too long");
         }
 
         return pw;
@@ -409,7 +409,7 @@ public partial class Houses
     {
         if (!h.Members.Contains(id))
         {
-            throw new SnugError(404, "That profile isn't in this house");
+            throw new VaultoriumError(404, "That profile isn't in this house");
         }
     }
 
@@ -418,7 +418,7 @@ public partial class Houses
         var same = ProfilesOf(h).FirstOrDefault(p => p.UserId != exceptId && string.Equals(p.UserName, name, StringComparison.OrdinalIgnoreCase));
         if (same is not null)
         {
-            throw new SnugError(409, $"Someone in this house is already called \"{same.UserName}\"");
+            throw new VaultoriumError(409, $"Someone in this house is already called \"{same.UserName}\"");
         }
     }
 
@@ -436,7 +436,7 @@ public partial class Houses
         var birthday = Bool(body, "kid") ? CheckBirthday(Str(body, "birthday")) : null;
         if (h0.Members.Count >= MaxProfiles)
         {
-            throw new SnugError(400, $"A house can have up to {MaxProfiles} people");
+            throw new VaultoriumError(400, $"A house can have up to {MaxProfiles} people");
         }
 
         NameInHouse(h0, name);
@@ -488,12 +488,12 @@ public partial class Houses
         Member(h0, id);
         if (_jf.All().FirstOrDefault(u => u.Id == id)?.Admin == true)
         {
-            throw new SnugError(403, "The admin profile can't be removed");
+            throw new VaultoriumError(403, "The admin profile can't be removed");
         }
 
         if (!Crypto.CheckPassword(Str(body, "password") ?? string.Empty, h0.Password))
         {
-            throw new SnugError(403, "Wrong house password");
+            throw new VaultoriumError(403, "Wrong house password");
         }
 
         var made = h0.Created.Contains(id);
@@ -528,12 +528,12 @@ public partial class Houses
         Member(h, id);
         if (!Crypto.CheckPassword(Str(body, "password") ?? string.Empty, h.Password))
         {
-            throw new SnugError(403, "Wrong house password");
+            throw new VaultoriumError(403, "Wrong house password");
         }
 
         if (_jf.All().FirstOrDefault(u => u.Id == id)?.Admin == true)
         {
-            throw new SnugError(403, "The admin profile can't be a kids profile");
+            throw new VaultoriumError(403, "The admin profile can't be a kids profile");
         }
 
         var birthday = Bool(body, "kid") ? CheckBirthday(Str(body, "birthday")) : null;
@@ -609,7 +609,7 @@ public partial class Houses
     {
         if (callerId is null || callerId != OwnerOf(h, _jf.All()))
         {
-            throw new SnugError(403, "Only the house owner can do this");
+            throw new VaultoriumError(403, "Only the house owner can do this");
         }
     }
 
@@ -626,7 +626,7 @@ public partial class Houses
         };
     }
 
-    private string PageUrl(string baseUrl, string page, string t) => $"{baseUrl}/SnugTV/page/{page}?t={Uri.EscapeDataString(t)}";
+    private string PageUrl(string baseUrl, string page, string t) => $"{baseUrl}/Vaultorium/page/{page}?t={Uri.EscapeDataString(t)}";
 
     public async Task<object> ChangeEmail(string? token, string? callerId, JsonNode? body, string baseUrl)
     {
@@ -634,13 +634,13 @@ public partial class Houses
         RequireOwner(h, callerId);
         if (!Crypto.CheckPassword(Str(body, "password") ?? string.Empty, h.Password))
         {
-            throw new SnugError(403, "Wrong house password");
+            throw new VaultoriumError(403, "Wrong house password");
         }
 
         var email = CheckEmail(Str(body, "email"));
         if (!_mail.Enabled)
         {
-            throw new SnugError(503, "Email isn't set up on the server yet");
+            throw new VaultoriumError(503, "Email isn't set up on the server yet");
         }
 
         var t = _store.Write(db =>
@@ -662,7 +662,7 @@ public partial class Houses
         RequireOwner(h, callerId);
         if (!Crypto.CheckPassword(Str(body, "current") ?? string.Empty, h.Password))
         {
-            throw new SnugError(403, "Current password is wrong");
+            throw new VaultoriumError(403, "Current password is wrong");
         }
 
         var pw = Crypto.HashPassword(CheckNewPassword(Str(body, "password")));
@@ -687,11 +687,11 @@ public partial class Houses
     }
 
     private static Link LinkFor(Db db, string? t, string kind) =>
-        db.Links.FirstOrDefault(x => x.Token == Crypto.Sha(t ?? string.Empty) && x.Kind == kind) ?? throw new SnugError(410, "This link has already been used or has run out. Ask for a new one.");
+        db.Links.FirstOrDefault(x => x.Token == Crypto.Sha(t ?? string.Empty) && x.Kind == kind) ?? throw new VaultoriumError(410, "This link has already been used or has run out. Ask for a new one.");
 
     public object LinkInfo(string? t) => _store.Read<object>(db =>
     {
-        var l = db.Links.FirstOrDefault(x => x.Token == Crypto.Sha(t ?? string.Empty)) ?? throw new SnugError(410, "This link has already been used or has run out. Ask for a new one.");
+        var l = db.Links.FirstOrDefault(x => x.Token == Crypto.Sha(t ?? string.Empty)) ?? throw new VaultoriumError(410, "This link has already been used or has run out. Ask for a new one.");
         return l.Kind switch
         {
             "invite" => new { kind = "invite", name = l.Name, email = l.Email, maxProfiles = MaxProfiles },
@@ -719,7 +719,7 @@ public partial class Houses
         var l = _store.Read(db => LinkFor(db, t, "invite"));
         if (_store.Read(db => db.Houses.Any(x => x.Email == l.Email)))
         {
-            throw new SnugError(409, "A house already uses that email");
+            throw new VaultoriumError(409, "A house already uses that email");
         }
 
         var pw = Crypto.HashPassword(CheckNewPassword(Str(body, "password")));
@@ -727,17 +727,17 @@ public partial class Houses
         var dupe = names.Where((n, i) => names.FindIndex(m => string.Equals(m, n, StringComparison.OrdinalIgnoreCase)) != i).FirstOrDefault();
         if (dupe is not null)
         {
-            throw new SnugError(409, $"Two people are called \"{dupe}\". Give one of them a surname or initial.");
+            throw new VaultoriumError(409, $"Two people are called \"{dupe}\". Give one of them a surname or initial.");
         }
 
         if (names.Count == 0)
         {
-            throw new SnugError(400, "Add at least one person");
+            throw new VaultoriumError(400, "Add at least one person");
         }
 
         if (names.Count > MaxProfiles)
         {
-            throw new SnugError(400, $"A house can have up to {MaxProfiles} people");
+            throw new VaultoriumError(400, $"A house can have up to {MaxProfiles} people");
         }
 
         var made = new List<string>();
@@ -773,10 +773,10 @@ public partial class Houses
         var (old, now) = _store.Write(db =>
         {
             var l = LinkFor(db, Str(body, "t"), "email");
-            var h = db.Houses.FirstOrDefault(x => x.Login == l.Login) ?? throw new SnugError(410, "That house is gone");
+            var h = db.Houses.FirstOrDefault(x => x.Login == l.Login) ?? throw new VaultoriumError(410, "That house is gone");
             if (db.Houses.Any(x => x != h && x.Email == l.NewEmail))
             {
-                throw new SnugError(409, "Another house already uses that email");
+                throw new VaultoriumError(409, "Another house already uses that email");
             }
 
             var o = h.Email;
@@ -790,7 +790,7 @@ public partial class Houses
             {
                 await _mail.Send(old, $"Your {_mail.Brand} email was changed", _mail.EmailChanged(MaskEmail(now))).ConfigureAwait(false);
             }
-            catch (SnugError)
+            catch (VaultoriumError)
             {
             }
         }
@@ -802,7 +802,7 @@ public partial class Houses
     {
         if (_throttle.Over("forgot:" + ip, 5))
         {
-            throw new SnugError(429, "Too many tries. Wait 15 minutes and try again.");
+            throw new VaultoriumError(429, "Too many tries. Wait 15 minutes and try again.");
         }
 
         _throttle.Failed("forgot:" + ip);
@@ -818,7 +818,7 @@ public partial class Houses
             {
                 await _mail.Send(h.Email, $"Reset your {_mail.Brand} house password", _mail.Reset(PageUrl(baseUrl, "reset", t))).ConfigureAwait(false);
             }
-            catch (SnugError)
+            catch (VaultoriumError)
             {
             }
         }
@@ -832,7 +832,7 @@ public partial class Houses
         return _store.Write<object>(db =>
         {
             var l = LinkFor(db, Str(body, "t"), "reset");
-            var h = db.Houses.FirstOrDefault(x => x.Login == l.Login) ?? throw new SnugError(410, "That house is gone");
+            var h = db.Houses.FirstOrDefault(x => x.Login == l.Login) ?? throw new VaultoriumError(410, "That house is gone");
             h.Password = pw;
             db.Sessions.RemoveAll(s => s.Login == h.Login);
             db.Links.Remove(l);
@@ -873,7 +873,7 @@ public partial class Houses
         var name = Clean(Str(body, "name"), 60).Trim();
         if (name.Length == 0)
         {
-            throw new SnugError(400, "Give the house a name");
+            throw new VaultoriumError(400, "Give the house a name");
         }
 
         var members = CheckMembers(body?["members"]);
@@ -884,7 +884,7 @@ public partial class Houses
         {
             if (email is not null && db.Houses.Any(h => h.Email == email))
             {
-                throw new SnugError(409, "A house already uses that email");
+                throw new VaultoriumError(409, "A house already uses that email");
             }
 
             if (login.Length == 0)
@@ -893,11 +893,11 @@ public partial class Houses
             }
             else if (!Regex.IsMatch(login, "^[a-z0-9][a-z0-9._-]{1,31}$"))
             {
-                throw new SnugError(400, "The sign-in name can only use letters, numbers, dots, dashes and underscores (2 to 32)");
+                throw new VaultoriumError(400, "The sign-in name can only use letters, numbers, dots, dashes and underscores (2 to 32)");
             }
             else if (db.Houses.Any(x => x.Login == login))
             {
-                throw new SnugError(409, $"There is already a house called \"{login}\"");
+                throw new VaultoriumError(409, $"There is already a house called \"{login}\"");
             }
 
             db.Houses.Add(new House { Login = login, Name = name, Email = email, Password = pw, Members = members });
@@ -909,19 +909,19 @@ public partial class Houses
     {
         if (list is not JsonArray a)
         {
-            throw new SnugError(400, "Pick who is in the house");
+            throw new VaultoriumError(400, "Pick who is in the house");
         }
 
         var users = _jf.All();
         var ids = a.Select(x => x?.GetValue<string>() ?? string.Empty).Distinct().ToList();
         if (ids.Any(id => users.All(u => u.Id != id)))
         {
-            throw new SnugError(400, "One of those people is not a Jellyfin user");
+            throw new VaultoriumError(400, "One of those people is not a Jellyfin user");
         }
 
         if (ids.Count > MaxProfiles)
         {
-            throw new SnugError(400, $"A house can have up to {MaxProfiles} people");
+            throw new VaultoriumError(400, $"A house can have up to {MaxProfiles} people");
         }
 
         return ids;
@@ -935,11 +935,11 @@ public partial class Houses
         var email = hasEmail && !string.IsNullOrWhiteSpace(Str(body, "email")) ? CheckEmail(Str(body, "email")) : null;
         _store.Write(db =>
         {
-            var h = db.Houses.FirstOrDefault(x => x.Login == login) ?? throw new SnugError(404, "No such house");
+            var h = db.Houses.FirstOrDefault(x => x.Login == login) ?? throw new VaultoriumError(404, "No such house");
             if (Str(body, "name") is { } n)
             {
                 n = Clean(n, 60).Trim();
-                h.Name = n.Length > 0 ? n : throw new SnugError(400, "Give the house a name");
+                h.Name = n.Length > 0 ? n : throw new VaultoriumError(400, "Give the house a name");
             }
 
             if (members is not null)
@@ -951,7 +951,7 @@ public partial class Houses
             {
                 if (email is not null && db.Houses.Any(x => x != h && x.Email == email))
                 {
-                    throw new SnugError(409, "Another house already uses that email");
+                    throw new VaultoriumError(409, "Another house already uses that email");
                 }
 
                 h.Email = email;
@@ -968,7 +968,7 @@ public partial class Houses
 
     public async Task<object> AdminRemove(string login)
     {
-        var h = _store.Read(db => db.Houses.FirstOrDefault(x => x.Login == login)) ?? throw new SnugError(404, "No such house");
+        var h = _store.Read(db => db.Houses.FirstOrDefault(x => x.Login == login)) ?? throw new VaultoriumError(404, "No such house");
         foreach (var id in h.Created)
         {
             try
@@ -1001,7 +1001,7 @@ public partial class Houses
         {
             if (db.Houses.All(x => x.Login != login))
             {
-                throw new SnugError(404, "No such house");
+                throw new VaultoriumError(404, "No such house");
             }
 
             db.Sessions.RemoveAll(s => s.Login == login && (one is null || SessionId(s) == one));
@@ -1014,7 +1014,7 @@ public partial class Houses
         var name = Clean(Str(body, "name"), 60).Trim();
         if (name.Length == 0)
         {
-            throw new SnugError(400, "Give the house a name");
+            throw new VaultoriumError(400, "Give the house a name");
         }
 
         var email = CheckEmail(Str(body, "email"));
@@ -1022,7 +1022,7 @@ public partial class Houses
         {
             if (db.Houses.Any(h => h.Email == email || h.Login == email))
             {
-                throw new SnugError(409, "A house already uses that email");
+                throw new VaultoriumError(409, "A house already uses that email");
             }
 
             db.Links.RemoveAll(l => l.Kind == "invite" && l.Email == email);
@@ -1091,10 +1091,10 @@ public static class Avatars
     {
         if (name is null || !Regex.IsMatch(name, "^[a-z0-9-]+$"))
         {
-            throw new SnugError(404, "Not found");
+            throw new VaultoriumError(404, "Not found");
         }
 
-        using var s = typeof(Avatars).Assembly.GetManifestResourceStream(Prefix + name + ".png") ?? throw new SnugError(404, "Not found");
+        using var s = typeof(Avatars).Assembly.GetManifestResourceStream(Prefix + name + ".png") ?? throw new VaultoriumError(404, "Not found");
         using var ms = new MemoryStream();
         s.CopyTo(ms);
         return ms.ToArray();

@@ -5,10 +5,10 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
-using Jellyfin.Plugin.SnugTV.Configuration;
+using Jellyfin.Plugin.Vaultorium.Configuration;
 using Microsoft.Extensions.Logging;
 
-namespace Jellyfin.Plugin.SnugTV.Services;
+namespace Jellyfin.Plugin.Vaultorium.Services;
 
 /// <summary>
 /// Films and shows that aren't necessarily on the server: search, details, actor pages,
@@ -62,7 +62,7 @@ public partial class Catalog
     {
         if (!SeerrOn)
         {
-            throw new SnugError(503, "Seerr isn't connected on the server");
+            throw new VaultoriumError(503, "Seerr isn't connected on the server");
         }
 
         using var req = new HttpRequestMessage(method ?? HttpMethod.Get, C.SeerrUrl.TrimEnd('/') + "/api/v1" + path);
@@ -101,7 +101,7 @@ public partial class Catalog
             {
             }
 
-            throw new SnugError(status, msg ?? $"Seerr said {(int)res.StatusCode}");
+            throw new VaultoriumError(status, msg ?? $"Seerr said {(int)res.StatusCode}");
         }
 
         return data;
@@ -121,7 +121,7 @@ public partial class Catalog
         using var res = await _http.CreateClient().SendAsync(req).ConfigureAwait(false);
         if (!res.IsSuccessStatusCode)
         {
-            throw new SnugError((int)res.StatusCode == 401 ? 502 : (int)res.StatusCode, $"TMDB said {(int)res.StatusCode}");
+            throw new VaultoriumError((int)res.StatusCode == 401 ? 502 : (int)res.StatusCode, $"TMDB said {(int)res.StatusCode}");
         }
 
         return Camel(JsonNode.Parse(await res.Content.ReadAsStringAsync().ConfigureAwait(false)));
@@ -209,7 +209,7 @@ public partial class Catalog
 
     private static string Today => DateTime.UtcNow.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
-    // ---- shaping (same answers the MartinTV server gives) ------------------------------
+    // ---- shaping ------------------------------
 
     /// <summary>Seerr media status: 2 pending, 3 processing, 4 partial, 5 available, 6 blacklisted.</summary>
     private static string MediaState(JsonNode? info) => Int(info, "status") switch
@@ -304,7 +304,7 @@ public partial class Catalog
                 var extra = type == "tv" ? "credits,videos,content_ratings" : "credits,videos,release_dates";
                 return await Tmdb($"/{type}/{tmdbId}?language=en-US&append_to_response={extra}").ConfigureAwait(false);
             }
-            catch (SnugError)
+            catch (VaultoriumError)
             {
                 return null;
             }
@@ -367,7 +367,7 @@ public partial class Catalog
             {
                 more = await Page(2).ConfigureAwait(false);
             }
-            catch (SnugError)
+            catch (VaultoriumError)
             {
             }
         }
@@ -391,7 +391,7 @@ public partial class Catalog
                     }
                 }
             }
-            catch (SnugError)
+            catch (VaultoriumError)
             {
             }
         }
@@ -413,7 +413,7 @@ public partial class Catalog
 
     public async Task<object> Info(string type, int id)
     {
-        var d = await Details(type, id).ConfigureAwait(false) ?? throw new SnugError(404, "Not found");
+        var d = await Details(type, id).ConfigureAwait(false) ?? throw new VaultoriumError(404, "Not found");
         var rel = Arr(d["releases"], "results").ToList();
         var cert = (rel.FirstOrDefault(r => Str(r, "iso_3166_1") == "GB") ?? rel.FirstOrDefault(r => Str(r, "iso_3166_1") == "US")) is { } rr
             ? Arr(rr, "release_dates").Select(x => Str(x, "certification")).FirstOrDefault(s => !string.IsNullOrEmpty(s))
@@ -481,7 +481,7 @@ public partial class Catalog
             {
                 return (SeerrOn ? await Seerr($"/person/{id}/combined_credits?language=en").ConfigureAwait(false) : await Tmdb($"/person/{id}/combined_credits?language=en-US").ConfigureAwait(false)) ?? new JsonObject();
             }
-            catch (SnugError)
+            catch (VaultoriumError)
             {
                 return new JsonObject();
             }
@@ -520,7 +520,7 @@ public partial class Catalog
                             ? await Seerr($"/discover/{(j.Item1 == "movie" ? "movies" : "tv")}?page={j.Item2}&sortBy=vote_count.desc&language=en").ConfigureAwait(false)
                             : await Tmdb($"/discover/{j.Item1}?page={j.Item2}&sort_by=vote_count.desc&language=en-US").ConfigureAwait(false);
                     }
-                    catch (SnugError)
+                    catch (VaultoriumError)
                     {
                         return null;
                     }
@@ -550,7 +550,7 @@ public partial class Catalog
             {
                 return SeerrOn ? await Seerr($"/discover/trending?page={p}&language=en").ConfigureAwait(false) : await Tmdb($"/trending/all/week?page={p}&language=en-US").ConfigureAwait(false);
             }
-            catch (SnugError)
+            catch (VaultoriumError)
             {
                 return null;
             }
@@ -565,7 +565,7 @@ public partial class Catalog
         return new { results };
     }
 
-    public async Task<object> GetCollection(int id, int? me) => ShapeCollection(await Collection(id, me).ConfigureAwait(false) ?? throw new SnugError(404, "Not found"));
+    public async Task<object> GetCollection(int id, int? me) => ShapeCollection(await Collection(id, me).ConfigureAwait(false) ?? throw new VaultoriumError(404, "Not found"));
 
     /// <summary>Films someone has two or more of from one collection (or all with ?all=1), so lists can show one card.</summary>
     public async Task<List<object>> OwnedCollections(IReadOnlyList<(string ItemId, int Tmdb)> films, string userId)

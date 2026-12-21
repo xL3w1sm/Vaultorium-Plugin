@@ -3,12 +3,12 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace Jellyfin.Plugin.SnugTV.Services;
+namespace Jellyfin.Plugin.Vaultorium.Services;
 
 /// <summary>An error with an HTTP status and a message people can read.</summary>
-public class SnugError : Exception
+public class VaultoriumError : Exception
 {
-    public SnugError(int status, string message)
+    public VaultoriumError(int status, string message)
         : base(message)
     {
         Status = status;
@@ -234,7 +234,7 @@ public class Throttle
     {
         if (Over("ip:" + ip, 8) || Over("house:" + login, 20))
         {
-            throw new SnugError(429, "Too many tries. Wait 15 minutes and try again.");
+            throw new VaultoriumError(429, "Too many tries. Wait 15 minutes and try again.");
         }
     }
 

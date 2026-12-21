@@ -10,7 +10,7 @@ using MediaBrowser.Model.Entities;
 using MediaBrowser.Model.Users;
 using Microsoft.AspNetCore.Http;
 
-namespace Jellyfin.Plugin.SnugTV.Services;
+namespace Jellyfin.Plugin.Vaultorium.Services;
 
 public record JfUser(string Id, string Name, string? ImageTag, bool Disabled, bool Admin);
 
@@ -46,7 +46,7 @@ public class Jf
 
     public User? Get(string id) => Guid.TryParse(id, out var g) ? _users.GetUserById(g) : null;
 
-    public User Must(string id) => Get(id) ?? throw new SnugError(404, "That person isn't on this server any more");
+    public User Must(string id) => Get(id) ?? throw new VaultoriumError(404, "That person isn't on this server any more");
 
     /// <summary>Who is calling, from their Jellyfin token (null when nobody).</summary>
     public async Task<User?> Caller(HttpRequest req)
@@ -62,7 +62,7 @@ public class Jf
         }
     }
 
-    public async Task<User> MustCaller(HttpRequest req) => await Caller(req).ConfigureAwait(false) ?? throw new SnugError(401, "Not signed in");
+    public async Task<User> MustCaller(HttpRequest req) => await Caller(req).ConfigureAwait(false) ?? throw new VaultoriumError(401, "Not signed in");
 
     public bool IsAdmin(User u) => Dto(u).Policy?.IsAdministrator ?? false;
 
@@ -203,7 +203,7 @@ public class Jf
     {
         if (!_qc.IsEnabled)
         {
-            throw new SnugError(503, "Turn on Quick Connect in the Jellyfin dashboard (General settings) so houses can sign people in");
+            throw new VaultoriumError(503, "Turn on Quick Connect in the Jellyfin dashboard (General settings) so houses can sign people in");
         }
 
         var u = Must(id);
@@ -211,7 +211,7 @@ public class Jf
         var start = _qc.TryConnect(info);
         if (!await _qc.AuthorizeRequest(u.Id, start.Code).ConfigureAwait(false))
         {
-            throw new SnugError(502, "Jellyfin wouldn't sign that profile in");
+            throw new VaultoriumError(502, "Jellyfin wouldn't sign that profile in");
         }
 
         var r = _qc.GetAuthorizedRequest(start.Secret);

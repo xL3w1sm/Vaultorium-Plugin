@@ -1,27 +1,19 @@
 [
   {
     "guid": "5c1e7a2b-9f3d-4c61-8a2e-3b7d0e9f4a11",
-    "name": "SnugTV",
-    "description": "Houses, profiles, invites and sign-in codes for the SnugTV app, plus optional Seerr requests and TMDB actor pages.",
-    "overview": "Companion plugin for the SnugTV app",
-    "owner": "SnugTV",
+    "name": "Vaultorium",
+    "description": "Houses, profiles, invites and sign-in codes for the Vaultorium app, plus optional Seerr requests and TMDB actor pages.",
+    "overview": "Companion plugin for the Vaultorium app",
+    "owner": "Vaultorium",
     "category": "General",
     "versions": [
       {
-        "version": "0.1.1.0",
-        "changelog": "New movie and show libraries now show up for house profiles automatically. Settings explain Seerr's approval step.",
+        "version": "0.2.0.0",
+        "changelog": "Renamed to Vaultorium. If you had the SnugTV test version, uninstall it first.",
         "targetAbi": "12.4.0.0",
-        "sourceUrl": "https://raw.githubusercontent.com/xL3w1sm/SnugTV-Plugin/main/snugtv_0.1.1.0.zip",
-        "checksum": "5fcbb7bc780a79c70f3111c9158219bb",
-        "timestamp": "2026-12-08T12:09:53Z"
-      },
-      {
-        "version": "0.1.0.0",
-        "changelog": "First release",
-        "targetAbi": "12.4.0.0",
-        "sourceUrl": "https://raw.githubusercontent.com/xL3w1sm/SnugTV-Plugin/main/snugtv_0.1.0.0.zip",
-        "checksum": "4765b45125ef4ee2850d9d2a0a3a2d07",
-        "timestamp": "2026-12-07T00:56:36Z"
+        "sourceUrl": "https://raw.githubusercontent.com/xL3w1sm/Vaultorium-Plugin/main/vaultorium_0.2.0.0.zip",
+        "checksum": "9c41e9828e0ab12502e455cf492bc600",
+        "timestamp": "2026-12-21T23:46:31Z"
       }
     ]
   }

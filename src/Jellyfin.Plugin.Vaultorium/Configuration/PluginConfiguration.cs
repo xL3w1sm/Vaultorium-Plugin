@@ -1,6 +1,6 @@
 using MediaBrowser.Model.Plugins;
 
-namespace Jellyfin.Plugin.SnugTV.Configuration;
+namespace Jellyfin.Plugin.Vaultorium.Configuration;
 
 /// <summary>Set by the server admin on the plugin's page in the Jellyfin dashboard.</summary>
 public class PluginConfiguration : BasePluginConfiguration
@@ -19,7 +19,7 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Address people use to reach this server from outside, for links in emails.</summary>
     public string PublicUrl { get; set; } = string.Empty;
 
-    /// <summary>"From" for emails, e.g. "SnugTV &lt;tv@example.com&gt;".</summary>
+    /// <summary>"From" for emails, e.g. "Vaultorium &lt;tv@example.com&gt;".</summary>
     public string MailFrom { get; set; } = string.Empty;
 
     /// <summary>resend, smtp or none.</summary>

@@ -1,9 +1,9 @@
-using Jellyfin.Plugin.SnugTV.Services;
+using Jellyfin.Plugin.Vaultorium.Services;
 using MediaBrowser.Controller;
 using MediaBrowser.Controller.Plugins;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace Jellyfin.Plugin.SnugTV;
+namespace Jellyfin.Plugin.Vaultorium;
 
 public class ServiceRegistrator : IPluginServiceRegistrator
 {

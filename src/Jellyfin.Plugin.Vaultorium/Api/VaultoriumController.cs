@@ -3,29 +3,29 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Jellyfin.Database.Implementations.Entities;
-using Jellyfin.Plugin.SnugTV.Services;
+using Jellyfin.Plugin.Vaultorium.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
 
-namespace Jellyfin.Plugin.SnugTV.Api;
+namespace Jellyfin.Plugin.Vaultorium.Api;
 
 /// <summary>
-/// Everything the SnugTV apps ask the plugin for, under /SnugTV. Calls carry either the
+/// Everything the Vaultorium apps ask the plugin for, under /Vaultorium. Calls carry either the
 /// person's Jellyfin token (normal Jellyfin auth header) or a house token (X-House-Token).
 /// </summary>
 [ApiController]
-[Route("SnugTV")]
+[Route("Vaultorium")]
 [AllowAnonymous]
-public class SnugController : ControllerBase
+public class VaultoriumController : ControllerBase
 {
     private readonly Houses _houses;
     private readonly Catalog _catalog;
     private readonly Requests _requests;
     private readonly Jf _jf;
-    private readonly ILogger<SnugController> _log;
+    private readonly ILogger<VaultoriumController> _log;
 
-    public SnugController(Houses houses, Catalog catalog, Requests requests, Jf jf, ILogger<SnugController> log)
+    public VaultoriumController(Houses houses, Catalog catalog, Requests requests, Jf jf, ILogger<VaultoriumController> log)
     {
         _houses = houses;
         _catalog = catalog;
@@ -57,13 +57,13 @@ public class SnugController : ControllerBase
         {
             return new JsonResult(await f().ConfigureAwait(false), Out);
         }
-        catch (SnugError e)
+        catch (VaultoriumError e)
         {
             return new JsonResult(new { error = e.Message }, Out) { StatusCode = e.Status };
         }
         catch (Exception e)
         {
-            _log.LogError(e, "SnugTV {Path}", Request.Path);
+            _log.LogError(e, "Vaultorium {Path}", Request.Path);
             return new JsonResult(new { error = "Server error" }, Out) { StatusCode = 500 };
         }
     }
@@ -74,7 +74,7 @@ public class SnugController : ControllerBase
     {
         if (Request.ContentLength is > 20_000)
         {
-            throw new SnugError(413, "Too big");
+            throw new VaultoriumError(413, "Too big");
         }
 
         try
@@ -90,7 +90,7 @@ public class SnugController : ControllerBase
     private async Task<User> Admin()
     {
         var u = await _jf.MustCaller(Request).ConfigureAwait(false);
-        return _jf.IsAdmin(u) ? u : throw new SnugError(403, "Only the server admin can manage houses");
+        return _jf.IsAdmin(u) ? u : throw new VaultoriumError(403, "Only the server admin can manage houses");
     }
 
     private static readonly Regex IdRe = new("^[0-9a-f]{32}$", RegexOptions.Compiled);
@@ -98,7 +98,7 @@ public class SnugController : ControllerBase
     private static string Id(string id)
     {
         var n = id.Replace("-", string.Empty, StringComparison.Ordinal).ToLowerInvariant();
-        return IdRe.IsMatch(n) ? n : throw new SnugError(404, "Not found");
+        return IdRe.IsMatch(n) ? n : throw new VaultoriumError(404, "Not found");
     }
 
     // ---- what this server can do -------------------------------------------------------
@@ -145,7 +145,7 @@ public class SnugController : ControllerBase
             Response.Headers.CacheControl = "public, max-age=86400";
             return File(Avatars.File(name), "image/png");
         }
-        catch (SnugError)
+        catch (VaultoriumError)
         {
             return NotFound();
         }
@@ -275,12 +275,12 @@ public class SnugController : ControllerBase
         var u = await _jf.MustCaller(Request).ConfigureAwait(false);
         if (needSeerr && !Catalog.SeerrOn)
         {
-            throw new SnugError(503, "Requests are not set up on the server");
+            throw new VaultoriumError(503, "Requests are not set up on the server");
         }
 
         if (!Catalog.BrowseOn)
         {
-            throw new SnugError(503, "Connect Seerr or add a TMDB key in the SnugTV plugin settings");
+            throw new VaultoriumError(503, "Connect Seerr or add a TMDB key in the Vaultorium plugin settings");
         }
 
         return (u, Catalog.SeerrOn ? await _requests.SeerrUserFor(u).ConfigureAwait(false) : null);
@@ -288,7 +288,7 @@ public class SnugController : ControllerBase
 
     private bool Kid(User u) => _houses.IsKid(Jf.N(u.Id));
 
-    private static int TmdbId(string? s) => int.TryParse(s, out var n) && n > 0 ? n : throw new SnugError(400, "Bad tmdbId");
+    private static int TmdbId(string? s) => int.TryParse(s, out var n) && n > 0 ? n : throw new VaultoriumError(400, "Bad tmdbId");
 
     [HttpGet("collections/owned")]
     public Task<ActionResult> Owned([FromQuery] string? all) => Run(async () =>
@@ -342,7 +342,7 @@ public class SnugController : ControllerBase
         var (u, _) = await Viewer(false).ConfigureAwait(false);
         if (Kid(u))
         {
-            throw new SnugError(403, "Ask a grown-up to get this for you");
+            throw new VaultoriumError(403, "Ask a grown-up to get this for you");
         }
 
         return await _catalog.Info(type == "tv" ? "tv" : "movie", TmdbId(tmdbId)).ConfigureAwait(false);
@@ -371,7 +371,7 @@ public class SnugController : ControllerBase
             var (u, me) = await Viewer(true);
             if (Kid(u))
             {
-                throw new SnugError(403, "Ask a grown-up to get this for you");
+                throw new VaultoriumError(403, "Ask a grown-up to get this for you");
             }
 
             return await _requests.RequestCollection(id, me!.Value, b);
@@ -387,7 +387,7 @@ public class SnugController : ControllerBase
             var (u, me) = await Viewer(true);
             if (Kid(u))
             {
-                throw new SnugError(403, "Ask a grown-up to get this for you");
+                throw new VaultoriumError(403, "Ask a grown-up to get this for you");
             }
 
             return await _requests.Make(me!.Value, b);
@@ -418,7 +418,7 @@ public class SnugController : ControllerBase
             return NotFound();
         }
 
-        using var s = GetType().Assembly.GetManifestResourceStream("Jellyfin.Plugin.SnugTV.Web.house.html");
+        using var s = GetType().Assembly.GetManifestResourceStream("Jellyfin.Plugin.Vaultorium.Web.house.html");
         using var r = new StreamReader(s!);
         var html = r.ReadToEnd().Replace("{{BRAND}}", System.Net.WebUtility.HtmlEncode(_houses.Brand), StringComparison.Ordinal);
         Response.Headers["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
