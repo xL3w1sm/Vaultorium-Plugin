@@ -9,7 +9,7 @@
     "versions": [
       {
         "version": "0.2.0.0",
-        "changelog": "Renamed to Vaultorium. If you had the SnugTV test version, uninstall it first.",
+        "changelog": "First release",
         "targetAbi": "12.4.0.0",
         "sourceUrl": "https://raw.githubusercontent.com/xL3w1sm/Vaultorium-Plugin/main/vaultorium_0.2.0.0.zip",
         "checksum": "9c41e9828e0ab12502e455cf492bc600",
