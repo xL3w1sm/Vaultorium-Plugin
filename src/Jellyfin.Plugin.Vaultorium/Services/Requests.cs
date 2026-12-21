@@ -2,9 +2,9 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Jellyfin.Database.Implementations.Entities;
-using Jellyfin.Plugin.SnugTV.Configuration;
+using Jellyfin.Plugin.Vaultorium.Configuration;
 
-namespace Jellyfin.Plugin.SnugTV.Services;
+namespace Jellyfin.Plugin.Vaultorium.Services;
 
 /// <summary>
 /// The Get button, through Seerr. Each viewer acts as their own Seerr user (imported from
@@ -76,7 +76,7 @@ public class Requests
         }
 
         await _c.Seerr("/user/import-from-jellyfin", HttpMethod.Post, new { jellyfinUserIds = new[] { id } }).ConfigureAwait(false);
-        return Find(await Users(true).ConfigureAwait(false)) ?? throw new SnugError(502, "Could not set you up in Seerr");
+        return Find(await Users(true).ConfigureAwait(false)) ?? throw new VaultoriumError(502, "Could not set you up in Seerr");
     }
 
     /// <summary>"Get it in 4K": a separate 4K Radarr in Seerr, or a named 4K profile on the normal one.</summary>
@@ -109,7 +109,7 @@ public class Requests
                 }
             }
         }
-        catch (SnugError)
+        catch (VaultoriumError)
         {
         }
 
@@ -143,11 +143,11 @@ public class Requests
 
     public async Task<object> Make(int me, JsonNode? body)
     {
-        var type = Houses.Str(body, "type") switch { "tv" => "tv", "movie" => "movie", _ => throw new SnugError(400, "Bad request") };
+        var type = Houses.Str(body, "type") switch { "tv" => "tv", "movie" => "movie", _ => throw new VaultoriumError(400, "Bad request") };
         var tmdbId = Int(body, "tmdbId") ?? 0;
         if (tmdbId <= 0)
         {
-            throw new SnugError(400, "Bad request");
+            throw new VaultoriumError(400, "Bad request");
         }
 
         var payload = new Dictionary<string, object> { ["mediaType"] = type, ["mediaId"] = tmdbId };
@@ -159,7 +159,7 @@ public class Requests
         JsonNode? rq;
         if (Houses.Bool(body, "fourK") && type == "movie")
         {
-            var route = await FourKRoute().ConfigureAwait(false) ?? throw new SnugError(400, "4K isn't set up on the server");
+            var route = await FourKRoute().ConfigureAwait(false) ?? throw new VaultoriumError(400, "4K isn't set up on the server");
             payload["userId"] = me;
             if (route is FourK f)
             {
@@ -207,7 +207,7 @@ public class Requests
                 await _c.Seerr("/request", HttpMethod.Post, new { mediaType = "movie", mediaId = (int)p["tmdbId"]! }, me).ConfigureAwait(false);
                 done.Add((string)p["title"]!);
             }
-            catch (SnugError e)
+            catch (VaultoriumError e)
             {
                 failed.Add($"{p["title"]} ({e.Message})");
             }
@@ -231,7 +231,7 @@ public class Requests
             {
                 d = (Dictionary<string, object?>)await _c.Info(type, tmdbId).ConfigureAwait(false);
             }
-            catch (SnugError)
+            catch (VaultoriumError)
             {
             }
 
@@ -261,15 +261,15 @@ public class Requests
 
     public async Task<object> Cancel(int me, int id)
     {
-        var rq = await _c.Seerr($"/request/{id}", asUser: me).ConfigureAwait(false) ?? throw new SnugError(404, "Not found");
+        var rq = await _c.Seerr($"/request/{id}", asUser: me).ConfigureAwait(false) ?? throw new VaultoriumError(404, "Not found");
         if (Int(rq["requestedBy"], "id") != me)
         {
-            throw new SnugError(403, "Not your request");
+            throw new VaultoriumError(403, "Not your request");
         }
 
         if (!Cancellable(rq))
         {
-            throw new SnugError(409, "It's already here, too late to cancel");
+            throw new VaultoriumError(409, "It's already here, too late to cancel");
         }
 
         if (Int(rq, "status") == 1)
@@ -287,7 +287,7 @@ public class Requests
             {
                 fresh = await _c.Seerr($"/{type}/{Int(rq["media"], "tmdbId")}").ConfigureAwait(false);
             }
-            catch (SnugError)
+            catch (VaultoriumError)
             {
             }
 
@@ -301,7 +301,7 @@ public class Requests
                     await _c.Seerr($"/media/{mid}/file{(is4k ? "?is4k=true" : string.Empty)}", HttpMethod.Delete).ConfigureAwait(false);
                     await _c.Seerr($"/media/{mid}", HttpMethod.Delete).ConfigureAwait(false);
                 }
-                catch (SnugError)
+                catch (VaultoriumError)
                 {
                 }
             }

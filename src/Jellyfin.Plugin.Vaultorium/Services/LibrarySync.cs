@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
-namespace Jellyfin.Plugin.SnugTV.Services;
+namespace Jellyfin.Plugin.Vaultorium.Services;
 
 /// <summary>
 /// House profiles only see the libraries they were given when they were made.
@@ -60,14 +60,14 @@ public sealed class LibrarySync : IHostedService, IDisposable
                     await _jf.AddLibraries(id, fresh).ConfigureAwait(false);
                 }
 
-                _log.LogInformation("SnugTV: gave {Count} house profiles {Libraries} new libraries", profiles.Count, fresh.Length);
+                _log.LogInformation("Vaultorium: gave {Count} house profiles {Libraries} new libraries", profiles.Count, fresh.Length);
             }
 
             _store.Write(db => { db.KnownLibraries = currentIds; });
         }
         catch (Exception e)
         {
-            _log.LogWarning(e, "SnugTV: library sync failed");
+            _log.LogWarning(e, "Vaultorium: library sync failed");
         }
         finally
         {

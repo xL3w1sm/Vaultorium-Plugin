@@ -1,11 +1,11 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Net.Mail;
-using Jellyfin.Plugin.SnugTV.Configuration;
+using Jellyfin.Plugin.Vaultorium.Configuration;
 using MediaBrowser.Controller.Configuration;
 using Microsoft.Extensions.Logging;
 
-namespace Jellyfin.Plugin.SnugTV.Services;
+namespace Jellyfin.Plugin.Vaultorium.Services;
 
 public record MailContent(string Title, string[] Lines, (string Label, string Url)? Button = null, string? Code = null, string? Footer = null);
 
@@ -35,7 +35,7 @@ public class Mail
     /// <summary>What the server is called in the apps and emails: the name the admin picked, else the Jellyfin server name.</summary>
     public string Brand => !string.IsNullOrWhiteSpace(C.Brand) ? C.Brand.Trim()
         : !string.IsNullOrWhiteSpace(_server.Configuration.ServerName) ? _server.Configuration.ServerName
-        : "SnugTV";
+        : "Vaultorium";
 
     private static string Esc(string s) => WebUtility.HtmlEncode(s);
 
@@ -66,7 +66,7 @@ public class Mail
     {
         if (!Enabled)
         {
-            throw new SnugError(503, "Email isn't set up on the server");
+            throw new VaultoriumError(503, "Email isn't set up on the server");
         }
 
         var (html, text) = Layout(m);
@@ -83,8 +83,8 @@ public class Mail
                 if (!res.IsSuccessStatusCode)
                 {
                     var body = await res.Content.ReadAsStringAsync().ConfigureAwait(false);
-                    _log.LogError("SnugTV mail failed {Status} {Body}", (int)res.StatusCode, body.Length > 300 ? body[..300] : body);
-                    throw new SnugError(502, "Couldn't send the email. Try again in a minute.");
+                    _log.LogError("Vaultorium mail failed {Status} {Body}", (int)res.StatusCode, body.Length > 300 ? body[..300] : body);
+                    throw new VaultoriumError(502, "Couldn't send the email. Try again in a minute.");
                 }
             }
             else
@@ -105,14 +105,14 @@ public class Mail
 #pragma warning restore SYSLIB0014
             }
         }
-        catch (SnugError)
+        catch (VaultoriumError)
         {
             throw;
         }
         catch (Exception e)
         {
-            _log.LogError(e, "SnugTV mail failed");
-            throw new SnugError(502, "Couldn't send the email. Try again in a minute.");
+            _log.LogError(e, "Vaultorium mail failed");
+            throw new VaultoriumError(502, "Couldn't send the email. Try again in a minute.");
         }
     }
 

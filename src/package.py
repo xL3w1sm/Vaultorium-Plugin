@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Package the SnugTV plugin for a Jellyfin plugin repository.
+"""Package the Vaultorium plugin for a Jellyfin plugin repository.
 
 Run after a Release build:
     python3 plugin/package.py --base-url https://<where the zips live>/ [--changelog "..."]
 
-Writes plugin/dist/snugtv_<version>.zip and plugin/dist/manifest.json. Upload both to the
+Writes plugin/dist/vaultorium_<version>.zip and plugin/dist/manifest.json. Upload both to the
 same place; people then add <base-url>manifest.json under Dashboard > Plugins > Repositories.
 Versions already in an existing dist/manifest.json are kept, so older versions stay installable.
 """
@@ -17,7 +17,7 @@ import re
 import zipfile
 
 HERE = pathlib.Path(__file__).resolve().parent
-PROJ = HERE / "Jellyfin.Plugin.SnugTV"
+PROJ = HERE / "Jellyfin.Plugin.Vaultorium"
 GUID = "5c1e7a2b-9f3d-4c61-8a2e-3b7d0e9f4a11"
 TARGET_ABI = "12.4.0.0"
 
@@ -27,15 +27,15 @@ ap.add_argument("--changelog", default="")
 args = ap.parse_args()
 base = args.base_url if args.base_url.endswith("/") else args.base_url + "/"
 
-csproj = (PROJ / "Jellyfin.Plugin.SnugTV.csproj").read_text()
+csproj = (PROJ / "Jellyfin.Plugin.Vaultorium.csproj").read_text()
 version = re.search(r"<AssemblyVersion>([\d.]+)</AssemblyVersion>", csproj).group(1)
-dll = PROJ / "bin" / "Release" / "net10.0" / "Jellyfin.Plugin.SnugTV.dll"
+dll = PROJ / "bin" / "Release" / "net10.0" / "Jellyfin.Plugin.Vaultorium.dll"
 if not dll.exists():
     raise SystemExit(f"Build first: {dll} is missing")
 
 dist = HERE / "dist"
 dist.mkdir(exist_ok=True)
-zip_path = dist / f"snugtv_{version}.zip"
+zip_path = dist / f"vaultorium_{version}.zip"
 with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as z:
     z.write(dll, dll.name)
 checksum = hashlib.md5(zip_path.read_bytes()).hexdigest()
@@ -53,10 +53,10 @@ versions.insert(0, {
 })
 manifest = [{
     "guid": GUID,
-    "name": "SnugTV",
-    "description": "Houses, profiles, invites and sign-in codes for the SnugTV app, plus optional Seerr requests and TMDB actor pages.",
-    "overview": "Companion plugin for the SnugTV app",
-    "owner": "SnugTV",
+    "name": "Vaultorium",
+    "description": "Houses, profiles, invites and sign-in codes for the Vaultorium app, plus optional Seerr requests and TMDB actor pages.",
+    "overview": "Companion plugin for the Vaultorium app",
+    "owner": "Vaultorium",
     "category": "General",
     "versions": versions,
 }]

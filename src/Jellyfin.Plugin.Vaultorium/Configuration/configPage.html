@@ -2,17 +2,17 @@
 <html lang="en">
 <head>
     <meta charset="utf-8">
-    <title>SnugTV</title>
+    <title>Vaultorium</title>
 </head>
 <body>
-<div id="SnugTVConfigPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-select,emby-checkbox">
+<div id="VaultoriumConfigPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-select,emby-checkbox">
     <div data-role="content">
         <div class="content-primary">
-            <form id="SnugTVConfigForm">
+            <form id="VaultoriumConfigForm">
                 <div class="verticalSection">
-                    <h2 class="sectionTitle">SnugTV</h2>
-                    <p>Houses, profiles and the Get button for the SnugTV apps. Everything here is optional: the apps work with plain Jellyfin too.</p>
-                    <p id="snugQc" style="display:none;color:#ff8a8a">Quick Connect is off. Houses need it to sign people in: turn it on in Dashboard &gt; General.</p>
+                    <h2 class="sectionTitle">Vaultorium</h2>
+                    <p>Houses, profiles and the Get button for the Vaultorium apps. Everything here is optional: the apps work with plain Jellyfin too.</p>
+                    <p id="vaultoriumQc" style="display:none;color:#ff8a8a">Quick Connect is off. Houses need it to sign people in: turn it on in Dashboard &gt; General.</p>
                 </div>
 
                 <div class="verticalSection">
@@ -79,16 +79,16 @@
                     <h3 class="sectionTitle">Houses</h3>
                     <div class="inputContainer">
                         <input is="emby-input" type="url" id="PublicUrl" label="Public address of this server (optional)" placeholder="https://tv.example.com" />
-                        <div class="fieldDescription">Links in emails point here. Leave empty to use the address the SnugTV app is connected through.</div>
+                        <div class="fieldDescription">Links in emails point here. Leave empty to use the address the Vaultorium app is connected through.</div>
                     </div>
                     <div class="inputContainer">
                         <input is="emby-input" type="text" id="Brand" label="What the apps call this server" maxlength="24" placeholder="Home Cinema" />
-                        <div class="fieldDescription">Shown in the SnugTV app and in emails. Empty uses the Jellyfin server name.</div>
+                        <div class="fieldDescription">Shown in the Vaultorium app and in emails. Empty uses the Jellyfin server name.</div>
                     </div>
                     <div class="inputContainer">
                         <input is="emby-input" type="number" id="MaxProfiles" label="Most people in one house" min="1" max="12" />
                     </div>
-                    <div class="fieldDescription">Invite households and manage houses from the SnugTV app, signed in as a server admin (Settings &gt; Houses).</div>
+                    <div class="fieldDescription">Invite households and manage houses from the Vaultorium app, signed in as a server admin (Settings &gt; Houses).</div>
                 </div>
 
                 <div>
@@ -101,7 +101,7 @@
         (function () {
             var pluginId = '5c1e7a2b-9f3d-4c61-8a2e-3b7d0e9f4a11';
             var text = ['SeerrUrl', 'SeerrApiKey', 'FourKProfile', 'TmdbApiKey', 'MailFrom', 'ResendApiKey', 'SmtpHost', 'SmtpUser', 'SmtpPassword', 'PublicUrl', 'Brand'];
-            var page = document.querySelector('#SnugTVConfigPage');
+            var page = document.querySelector('#VaultoriumConfigPage');
             function $(id) { return page.querySelector('#' + id); }
             page.addEventListener('pageshow', function () {
                 Dashboard.showLoadingMsg();
@@ -113,11 +113,11 @@
                     $('MaxProfiles').value = c.MaxProfiles || 6;
                     Dashboard.hideLoadingMsg();
                 });
-                ApiClient.fetch({ url: ApiClient.getUrl('SnugTV/health'), type: 'GET', dataType: 'json' }).then(function (h) {
-                    $('snugQc').style.display = h && h.quickConnect === false ? 'block' : 'none';
+                ApiClient.fetch({ url: ApiClient.getUrl('Vaultorium/health'), type: 'GET', dataType: 'json' }).then(function (h) {
+                    $('vaultoriumQc').style.display = h && h.quickConnect === false ? 'block' : 'none';
                 }).catch(function () {});
             });
-            page.querySelector('#SnugTVConfigForm').addEventListener('submit', function (e) {
+            page.querySelector('#VaultoriumConfigForm').addEventListener('submit', function (e) {
                 e.preventDefault();
                 Dashboard.showLoadingMsg();
                 ApiClient.getPluginConfiguration(pluginId).then(function (c) {

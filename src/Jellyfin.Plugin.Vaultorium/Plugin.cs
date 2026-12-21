@@ -1,12 +1,12 @@
-using Jellyfin.Plugin.SnugTV.Configuration;
+using Jellyfin.Plugin.Vaultorium.Configuration;
 using MediaBrowser.Common.Configuration;
 using MediaBrowser.Common.Plugins;
 using MediaBrowser.Model.Plugins;
 using MediaBrowser.Model.Serialization;
 
-namespace Jellyfin.Plugin.SnugTV;
+namespace Jellyfin.Plugin.Vaultorium;
 
-/// <summary>SnugTV: houses, profiles and requests for the SnugTV apps.</summary>
+/// <summary>Vaultorium: houses, profiles and requests for the Vaultorium apps.</summary>
 public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
 {
     public Plugin(IApplicationPaths applicationPaths, IXmlSerializer xmlSerializer)
@@ -17,11 +17,11 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
 
     public static Plugin? Instance { get; private set; }
 
-    public override string Name => "SnugTV";
+    public override string Name => "Vaultorium";
 
     public override Guid Id => Guid.Parse("5c1e7a2b-9f3d-4c61-8a2e-3b7d0e9f4a11");
 
-    public override string Description => "Houses, profiles and the Get button for the SnugTV apps.";
+    public override string Description => "Houses, profiles and the Get button for the Vaultorium apps.";
 
     /// <summary>Folder where houses.json lives.</summary>
     public string DataDir => DataFolderPath;
